@@ -1,0 +1,13 @@
+name: swift-test
+on: [workflow_dispatch, push]
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: test on iOS simulator
+        shell: bash -o pipefail {0}
+        run: |
+          SCHEME=$(xcodebuild -list -json | python3 -c "import json,sys;d=json.load(sys.stdin);w=d.get('workspace') or d.get('project');print(w['schemes'][0])")
+          DEST=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']))")
+          xcodebuild test -scheme "$SCHEME" -destination "id=$DEST" CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|Executed|TEST (SUCCEEDED|FAILED)|\*\* " | tail -150
